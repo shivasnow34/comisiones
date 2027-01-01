@@ -1,0 +1,406 @@
+html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Mis Comisiones</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f4f5f7; color: #222; padding: 20px; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  .sub { color: #666; font-size: .9rem; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab { padding: 10px 18px; border: none; border-radius: 8px; background: #e2e5ea; cursor: pointer; font-weight: 600; }
+  .tab.active { background: #4f46e5; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .toolbar input, .toolbar select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .btn { padding: 9px 16px; border: none; border-radius: 6px; background: #4f46e5; color: #fff; cursor: pointer; font-weight: 600; }
+  .btn.sec { background: #6b7280; }
+  .btn.danger { background: #dc2626; }
+  .btn.small { padding: 5px 10px; font-size: .8rem; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat { background: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-width: 120px; }
+  .stat .n { font-size: 1.4rem; font-weight: 700; }
+  .stat .l { font-size: .78rem; color: #666; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  th, td { padding: 9px 10px; text-align: left; font-size: .85rem; border-bottom: 1px solid #eee; vertical-align: middle; }
+  th { background: #f0f1f4; font-size: .78rem; text-transform: uppercase; color: #555; }
+  tr:hover { background: #fafbff; }
+  .badge { padding: 3px 8px; border-radius: 20px; font-size: .72rem; font-weight: 600; }
+  .b-proceso { background: #fef3c7; color: #92400e; }
+  .b-acabada { background: #d1fae5; color: #065f46; }
+  .b-perdida { background: #fee2e2; color: #991b1b; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 22px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { margin-bottom: 14px; font-size: 1.2rem; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-grid label { display: block; font-size: .8rem; font-weight: 600; color: #555; margin-bottom: 4px; }
+  .form-grid input, .form-grid select, .form-grid textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .full { grid-column: 1 / -1; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .empty { text-align: center; padding: 30px; color: #888; background: #fff; border-radius: 10px; }
+  .alert-ico { color: #dc2626; font-weight: 700; }
+  .small-note { font-size: .75rem; color: #888; }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } body { padding: 12px; } }
+</style>
+</head>
+<body>
+
+<h1>🎨 Mis Comisiones</h1>
+<div class="sub">Organiza tus comisiones de arte digital y tus clientes</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('comisiones')">Comisiones</button>
+  <button class="tab" onclick="showTab('clientes')">Clientes</button>
+  <button class="tab" onclick="showTab('config')">Configuración</button>
+</div>
+
+<div id="panel-comisiones" class="panel active">
+  <div class="stats" id="statsComisiones"></div>
+  <div class="toolbar">
+    <button class="btn" onclick="abrirComision()">+ Nueva comisión</button>
+    <input type="text" id="buscarCom" placeholder="Buscar cliente..." oninput="renderComisiones()">
+    <select id="filtroEstado" onchange="renderComisiones()">
+      <option value="">Todos los estados</option>
+      <option value="en proceso">En proceso</option>
+      <option value="acabada">Acabada</option>
+      <option value="perdida">Perdida</option>
+    </select>
+    <select id="filtroFormato" onchange="renderComisiones()">
+      <option value="">Todos los formatos</option>
+      <option>sketch</option><option>lineart</option><option>flat color</option><option>full render</option>
+    </select>
+  </div>
+  <div id="tablaComisiones"></div>
+</div>
+
+<div id="panel-clientes" class="panel">
+  <div class="toolbar">
+    <button class="btn" onclick="abrirCliente()">+ Nuevo cliente</button>
+    <input type="text" id="buscarCli" placeholder="Buscar cliente..." oninput="renderClientes()">
+  </div>
+  <div id="tablaClientes"></div>
+</div>
+
+<div id="panel-config" class="panel">
+  <div class="stat" style="max-width:400px">
+    <div class="l">Tasa de cambio (1 USD = ? Bs)</div>
+    <input type="number" id="tasaBs" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ccc;border-radius:6px" oninput="guardarTasa()">
+    <div class="small-note" style="margin-top:6px">Se usa para mostrar precios en bolívares.</div>
+  </div>
+  <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn sec" onclick="exportarDatos()">⬇ Exportar respaldo (JSON)</button>
+    <label class="btn sec" style="cursor:pointer">⬆ Importar respaldo
+      <input type="file" accept=".json" onchange="importarDatos(event)" style="display:none">
+    </label>
+    <button class="btn danger" onclick="borrarTodo()">🗑 Borrar todos los datos</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalComision">
+  <div class="modal">
+    <h2 id="tituloComision">Nueva comisión</h2>
+    <input type="hidden" id="comId">
+    <div class="form-grid">
+      <div><label>Cliente</label><select id="comCliente"></select></div>
+      <div><label>Fecha del pedido</label><input type="date" id="comFecha"></div>
+      <div><label>Estado</label>
+        <select id="comEstado">
+          <option value="en proceso">En proceso</option>
+          <option value="acabada">Acabada</option>
+          <option value="perdida">Perdida</option>
+        </select>
+      </div>
+      <div><label>Tamaño</label>
+        <select id="comTamano">
+          <option>icon</option><option>half body</option><option>full body</option><option>viñeta</option>
+        </select>
+      </div>
+      <div><label>Cantidad de personajes</label><input type="number" id="comPersonajes" min="1" value="1"></div>
+      <div><label>Formato</label>
+        <select id="comFormato">
+          <option>sketch</option><option>lineart</option><option>flat color</option><option>full render</option>
+        </select>
+      </div>
+      <div><label>Fondo</label>
+        <select id="comFondo">
+          <option>simple</option><option>color sólido</option><option>elaborado</option>
+        </select>
+      </div>
+      <div><label>Precio (USD)</label><input type="number" id="comPrecio" step="0.01" min="0" oninput="calcularFalta()"></div>
+      <div><label>Próxima acción</label>
+        <select id="comAccion">
+          <option value="enviar boceto">Enviar boceto</option>
+          <option value="confirmar color base">Confirmar color base</option>
+          <option value="actualizar sobre render">Actualizar sobre render</option>
+          <option value="enviar dibujo terminado">Enviar dibujo terminado</option>
+          <option value="dibujo enviado">Dibujo enviado</option>
+        </select>
+      </div>
+      <div><label>Última actualización</label><input type="date" id="comUltima"></div>
+      <div><label>Estado de pago</label>
+        <select id="comPago" onchange="calcularFalta()">
+          <option value="un tercio">Un tercio</option>
+          <option value="mitad">Mitad</option>
+          <option value="completo">Completo</option>
+        </select>
+      </div>
+      <div><label>Monto pagado (USD)</label><input type="number" id="comPagado" step="0.01" min="0" value="0" oninput="calcularFalta()"></div>
+      <div class="full"><div class="small-note" id="faltaInfo"></div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn sec" onclick="cerrarModal('modalComision')">Cancelar</button>
+      <button class="btn" onclick="guardarComision()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalCliente">
+  <div class="modal">
+    <h2 id="tituloCliente">Nuevo cliente</h2>
+    <input type="hidden" id="cliId">
+    <div class="form-grid">
+      <div><label>Nombre de usuario</label><input type="text" id="cliUsuario"></div>
+      <div><label>Apodo</label><input type="text" id="cliApodo"></div>
+      <div><label>Plataforma de contacto</label>
+        <select id="cliPlataforma">
+          <option>discord</option><option>reddit</option><option>instagram</option>
+          <option>x/Twitter</option><option>bluesky</option><option>facebook</option>
+          <option>patreon</option><option>ko-fi</option>
+        </select>
+      </div>
+      <div><label>Dato de contacto (usuario/correo)</label><input type="text" id="cliContactoValor"></div>
+      <div><label>Gmail de contacto</label><input type="email" id="cliGmail"></div>
+      <div><label>PayPal</label><input type="text" id="cliPaypal"></div>
+      <div class="full"><label><input type="checkbox" id="cliNotif" style="width:auto;margin-right:6px">¿Quiere notificaciones?</label></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn sec" onclick="cerrarModal('modalCliente')">Cancelar</button>
+      <button class="btn" onclick="guardarCliente()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let DB = { comisiones: [], clientes: [], tasaBs: 0 };
+
+function cargar() {
+  const raw = localStorage.getItem('comisionesDB');
+  if (raw) { try { DB = JSON.parse(raw); } catch(e){} }
+  if (!DB.comisiones) DB.comisiones = [];
+  if (!DB.clientes) DB.clientes = [];
+  if (!DB.tasaBs) DB.tasaBs = 0;
+}
+function guardar() { localStorage.setItem('comisionesDB', JSON.stringify(DB)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function showTab(nombre) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + nombre).classList.add('active');
+  event.target.classList.add('active');
+  if (nombre === 'comisiones') renderComisiones();
+  if (nombre === 'clientes') renderClientes();
+}
+function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function abrirCliente(id) {
+  document.getElementById('tituloCliente').textContent = id ? 'Editar cliente' : 'Nuevo cliente';
+  document.getElementById('cliId').value = id || '';
+  if (id) {
+    const c = DB.clientes.find(x => x.id === id);
+    document.getElementById('cliUsuario').value = c.usuario || '';
+    document.getElementById('cliApodo').value = c.apodo || '';
+    document.getElementById('cliPlataforma').value = c.plataforma || 'discord';
+    document.getElementById('cliContactoValor').value = c.contactoValor || '';
+    document.getElementById('cliGmail').value = c.gmail || '';
+    document.getElementById('cliPaypal').value = c.paypal || '';
+    document.getElementById('cliNotif').checked = !!c.notif;
+  } else {
+    ['cliUsuario','cliApodo','cliContactoValor','cliGmail','cliPaypal'].forEach(i => document.getElementById(i).value = '');
+    document.getElementById('cliPlataforma').value = 'discord';
+    document.getElementById('cliNotif').checked = false;
+  }
+  document.getElementById('modalCliente').classList.add('open');
+}
+
+function guardarCliente() {
+  const id = document.getElementById('cliId').value;
+  const usuario = document.getElementById('cliUsuario').value.trim();
+  if (!usuario) { alert('El nombre de usuario es obligatorio'); return; }
+  const data = {
+    usuario,
+    apodo: document.getElementById('cliApodo').value.trim(),
+    plataforma: document.getElementById('cliPlataforma').value,
+    contactoValor: document.getElementById('cliContactoValor').value.trim(),
+    gmail: document.getElementById('cliGmail').value.trim(),
+    paypal: document.getElementById('cliPaypal').value.trim(),
+    notif: document.getElementById('cliNotif').checked
+  };
+  if (id) { Object.assign(DB.clientes.find(x => x.id === id), data); }
+  else { DB.clientes.push({ id: uid(), ...data }); }
+  guardar(); cerrarModal('modalCliente'); renderClientes();
+}
+
+function eliminarCliente(id) {
+  if (!confirm('¿Eliminar este cliente? Sus comisiones se conservarán.')) return;
+  DB.clientes = DB.clientes.filter(c => c.id !== id);
+  guardar(); renderClientes();
+}
+
+function renderClientes() {
+  const q = (document.getElementById('buscarCli').value || '').toLowerCase();
+  let lista = DB.clientes.filter(c =>
+    !q || (c.usuario||'').toLowerCase().includes(q) || (c.apodo||'').toLowerCase().includes(q)
+  );
+  if (!lista.length) {
+    document.getElementById('tablaClientes').innerHTML = '<div class="empty">No hay clientes aún. Crea el primero con "+ Nuevo cliente".</div>';
+    return;
+  }
+  let html = '<table><thead><tr><th>Usuario</th><th>Apodo</th><th>Contacto</th><th>Gmail</th><th>PayPal</th><th>Notif.</th><th></th></tr></thead><tbody>';
+  lista.forEach(c => {
+    html += `<tr>
+      <td><b>${esc(c.usuario)}</b></td>
+      <td>${esc(c.apodo)}</td>
+      <td>${esc(c.plataforma)}${c.contactoValor ? ': ' + esc(c.contactoValor) : ''}</td>
+      <td>${esc(c.gmail)}</td>
+      <td>${esc(c.paypal)}</td>
+      <td>${c.notif ? '✅' : '—'}</td>
+      <td>
+        <button class="btn small" onclick="abrirCliente('${c.id}')">Editar</button>
+        <button class="btn small danger" onclick="eliminarCliente('${c.id}')">X</button>
+      </td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('tablaClientes').innerHTML = html;
+}
+
+function abrirComision(id) {
+  document.getElementById('tituloComision').textContent = id ? 'Editar comisión' : 'Nueva comisión';
+  document.getElementById('comId').value = id || '';
+  const sel = document.getElementById('comCliente');
+  sel.innerHTML = '<option value="">-- Selecciona cliente --</option>' +
+    DB.clientes.map(c => `<option value="${c.id}">${esc(c.usuario)}${c.apodo ? ' ('+esc(c.apodo)+')' : ''}</option>`).join('');
+
+  if (id) {
+    const c = DB.comisiones.find(x => x.id === id);
+    sel.value = c.clienteId || '';
+    document.getElementById('comFecha').value = c.fecha || '';
+    document.getElementById('comEstado').value = c.estado || 'en proceso';
+    document.getElementById('comTamano').value = c.tamano || 'icon';
+    document.getElementById('comPersonajes').value = c.personajes || 1;
+    document.getElementById('comFormato').value = c.formato || 'sketch';
+    document.getElementById('comFondo').value = c.fondo || 'simple';
+    document.getElementById('comPrecio').value = c.precio || '';
+    document.getElementById('comAccion').value = c.accion || 'enviar boceto';
+    document.getElementById('comUltima').value = c.ultima || '';
+    document.getElementById('comPago').value = c.pago || 'un tercio';
+    document.getElementById('comPagado').value = c.pagado || 0;
+  } else {
+    sel.value = '';
+    const hoy = new Date().toISOString().slice(0,10);
+    document.getElementById('comFecha').value = hoy;
+    document.getElementById('comEstado').value = 'en proceso';
+    document.getElementById('comTamano').value = 'icon';
+    document.getElementById('comPersonajes').value = 1;
+    document.getElementById('comFormato').value = 'sketch';
+    document.getElementById('comFondo').value = 'simple';
+    document.getElementById('comPrecio').value = '';
+    document.getElementById('comAccion').value = 'enviar boceto';
+    document.getElementById('comUltima').value = hoy;
+    document.getElementById('comPago').value = 'un tercio';
+    document.getElementById('comPagado').value = 0;
+  }
+  calcularFalta();
+  document.getElementById('modalComision').classList.add('open');
+}
+
+function calcularFalta() {
+  const precio = parseFloat(document.getElementById('comPrecio').value) || 0;
+  const pagado = parseFloat(document.getElementById('comPagado').value) || 0;
+  const falta = Math.max(0, precio - pagado);
+  const tasa = DB.tasaBs || 0;
+  let txt = `Precio: $${precio.toFixed(2)}`;
+  if (tasa > 0) txt += ` (Bs ${(precio*tasa).toFixed(2)})`;
+  txt += ` — Pagado: $${pagado.toFixed(2)} — Falta: $${falta.toFixed(2)}`;
+  if (tasa > 0) txt += ` (Bs ${(falta*tasa).toFixed(2)})`;
+  document.getElementById('faltaInfo').textContent = txt;
+}
+
+function guardarComision() {
+  const id = document.getElementById('comId').value;
+  const clienteId = document.getElementById('comCliente').value;
+  if (!clienteId) { alert('Selecciona un cliente'); return; }
+  const data = {
+    clienteId,
+    fecha: document.getElementById('comFecha').value,
+    estado: document.getElementById('comEstado').value,
+    tamano: document.getElementById('comTamano').value,
+    personajes: parseInt(document.getElementById('comPersonajes').value) || 1,
+    formato: document.getElementById('comFormato').value,
+    fondo: document.getElementById('comFondo').value,
+    precio: parseFloat(document.getElementById('comPrecio').value) || 0,
+    accion: document.getElementById('comAccion').value,
+    ultima: document.getElementById('comUltima').value || new Date().toISOString().slice(0,10),
+    pago: document.getElementById('comPago').value,
+    pagado: parseFloat(document.getElementById('comPagado').value) || 0
+  };
+  if (id) { Object.assign(DB.comisiones.find(x => x.id === id), data); }
+  else { DB.comisiones.push({ id: uid(), ...data }); }
+  guardar(); cerrarModal('modalComision'); renderComisiones();
+}
+
+function eliminarComision(id) {
+  if (!confirm('¿Eliminar esta comisión?')) return;
+  DB.comisiones = DB.comisiones.filter(c => c.id !== id);
+  guardar(); renderComisiones();
+}
+
+function nombreCliente(id) {
+  const c = DB.clientes.find(x => x.id === id);
+  return c ? c.usuario : '(cliente eliminado)';
+}
+
+function renderComisiones() {
+  const q = (document.getElementById('buscarCom').value || '').toLowerCase();
+  const fEstado = document.getElementById('filtroEstado').value;
+  const fFormato = document.getElementById('filtroFormato').value;
+
+  let lista = DB.comisiones.filter(c => {
+    const nombre = nombreCliente(c.clienteId).toLowerCase();
+    if (q && !nombre.includes(q)) return false;
+    if (fEstado && c.estado !== fEstado) return false;
+    if (fFormato && c.formato !== fFormato) return false;
+    return true;
+  });
+
+  const pend = DB.comisiones.filter(c => c.estado === 'en proceso').length;
+  const term = DB.comisiones.filter(c => c.estado === 'acabada').length;
+  const perd = DB.comisiones.filter(c => c.estado === 'perdida').length;
+  const cobrado = DB.comisiones.reduce((s,c) => s + (c.pagado||0), 0);
+  const porCobrar = DB.comisiones.reduce((s,c) => s + Math.max(0, (c.precio||0) - (c.pagado||0)), 0);
+  const tasa = DB.tasaBs || 0;
+  document.getElementById('statsComisiones').innerHTML = `
+    <div class="stat"><div class="n">${pend}</div><div class="l">En proceso</div></div>
+    <div class="stat"><div class="n">${term}</div><div class="l">Acabadas</div></div>
+    <div class="stat"><div class="n">${perd}</div><div class="l">Perdidas</div></div>
+    <div class="stat"><div class="n">$${cobrado.toFixed(2)}</div><div class="l">Cobrado${tasa?` (Bs ${(cobrado*tasa).toFixed(2)})`:''}</div></div>
+    <div class="stat"><div class="n">$${porCobrar.toFixed(2)}</div><div class="l">Por cobrar${tasa?` (Bs ${(porCobrar*tasa).toFixed(2)})`:''}</div></div>
+  `;
+
+  if (!lista.length) {
+    document.getElementById('tablaComisiones').innerHTML = '<div class="empty">No hay comisiones que coincidan.</div>';
+    return;
+  }
+
+  const hoy = new Date();
+  let html = `<table><thead><tr>
+    <th>Cliente</th><th>Pedi
